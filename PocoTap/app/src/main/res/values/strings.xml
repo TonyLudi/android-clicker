@@ -1,0 +1,3 @@
+<resources>
+    <string name="service_description">Sends one tap at the time and screen position you choose.</string>
+</resources>
