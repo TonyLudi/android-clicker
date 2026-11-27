@@ -17,6 +17,7 @@ import android.view.Display;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
 public class TapService extends AccessibilityService {
@@ -65,14 +66,20 @@ public class TapService extends AccessibilityService {
         return getSystemService(WindowManager.class).getDefaultDisplay();
     }
 
-    synchronized void arm(int x, int y, long target, boolean rehearsal) {
+    synchronized void arm(int left, int top, int right, int bottom, long target, boolean rehearsal) {
         if (sending) throw new IllegalStateException("A tap is already being sent.");
         Point size = new Point();
         display().getRealSize(size);
-        if (x < 0 || x >= size.x || y < 0 || y >= size.y) {
+        if (left < 0 || right >= size.x || top < 0 || bottom >= size.y) {
             throw new IllegalArgumentException("Enter X from 0 to " + (size.x - 1)
                     + " and Y from 0 to " + (size.y - 1) + ".");
         }
+        if (right < left || bottom < top) {
+            throw new IllegalArgumentException("Enter the top-left corner first and the bottom-right corner second.");
+        }
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        int x = random.nextInt(left, right + 1);
+        int y = random.nextInt(top, bottom + 1);
         timer.removeCallbacks(check);
         Path point = new Path();
         point.moveTo(x, y);

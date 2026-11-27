@@ -3,6 +3,7 @@ package dev.piclicker.pocotap;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
@@ -22,7 +23,7 @@ import java.time.format.DateTimeParseException;
 
 public class MainActivity extends Activity {
     private LinearLayout form;
-    private EditText x, y, time;
+    private EditText x, y, right, bottom, time;
     private TextView status;
     private Button timingTest;
     private long testTarget;
@@ -60,8 +61,11 @@ public class MainActivity extends Activity {
         scroll.addView(form);
         setContentView(scroll);
         button("Open accessibility settings", () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        x = field("X coordinate (pixels)", "x", "", InputType.TYPE_CLASS_NUMBER);
-        y = field("Y coordinate (pixels)", "y", "", InputType.TYPE_CLASS_NUMBER);
+        button("Use SmartPLAY Continue area", this::fillContinueArea);
+        x = field("Left X (pixels)", "x", "", InputType.TYPE_CLASS_NUMBER);
+        y = field("Top Y (pixels)", "y", "", InputType.TYPE_CLASS_NUMBER);
+        right = field("Right X (blank uses left X)", "right", "", InputType.TYPE_CLASS_NUMBER);
+        bottom = field("Bottom Y (blank uses top Y)", "bottom", "", InputType.TYPE_CLASS_NUMBER);
         time = field("Hong Kong time (HH:mm:ss.SSS)", "time", "06:59:59.650",
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         button("Rehearse in 15 seconds", () -> arm(true));
@@ -80,6 +84,20 @@ public class MainActivity extends Activity {
         form.addView(status);
     }
 
+    private void fillContinueArea() {
+        Point screen = new Point();
+        getWindowManager().getDefaultDisplay().getRealSize(screen);
+        if (screen.x >= screen.y) {
+            tell("Use portrait orientation for the SmartPLAY preset.");
+            return;
+        }
+        // Inset from the button edges in the supplied 720 x 1600 screenshot.
+        x.setText(String.valueOf(Math.round(screen.x * (80f / 720))));
+        right.setText(String.valueOf(Math.round(screen.x * (640f / 720))));
+        y.setText(String.valueOf(Math.round(screen.y * (1435f / 1600))));
+        bottom.setText(String.valueOf(Math.round(screen.y * (1490f / 1600))));
+    }
+
     private void startTimingTest() {
         Rect visible = new Rect();
         if (!timingTest.getLocalVisibleRect(visible)) return;
@@ -92,7 +110,9 @@ public class MainActivity extends Activity {
             return;
         }
         try {
-            service.arm(origin[0] + visible.centerX(), origin[1] + visible.centerY(), target, true);
+            int centerX = origin[0] + visible.centerX();
+            int centerY = origin[1] + visible.centerY();
+            service.arm(centerX, centerY, centerX, centerY, target, true);
             testTarget = target;
             testResult = "\nLeave this screen open and the button untouched.";
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -153,10 +173,16 @@ public class MainActivity extends Activity {
             String clock = time.getText().toString().trim();
             long now = System.currentTimeMillis();
             long target = rehearsal ? now + 15_000 : TapTime.next(clock, now);
-            service.arm(Integer.parseInt(sx), Integer.parseInt(sy), target, rehearsal);
+            String sr = right.getText().toString().trim();
+            String sb = bottom.getText().toString().trim();
+            int leftX = Integer.parseInt(sx);
+            int topY = Integer.parseInt(sy);
+            service.arm(leftX, topY, sr.isEmpty() ? leftX : Integer.parseInt(sr),
+                    sb.isEmpty() ? topY : Integer.parseInt(sb), target, rehearsal);
             testTarget = 0;
             testResult = "";
-            values.edit().putString("x", sx).putString("y", sy).putString("time", clock).apply();
+            values.edit().putString("x", sx).putString("y", sy).putString("right", sr)
+                    .putString("bottom", sb).putString("time", clock).apply();
             ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
                     .hideSoftInputFromWindow(time.getWindowToken(), 0);
             tell(service.status);
