@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             TapService service = TapService.connected;
-            String state = service == null ? "Enable POCO Tap in Accessibility to begin." : service.status;
+            String state = service == null ? "Enable " + getString(R.string.app_name) + " in Accessibility to begin." : service.status;
             if (testTarget != 0 && (service == null || !service.waitingOrSending())) {
                 if (service == null || !service.submitted(testTarget)) {
                     testTarget = 0;
@@ -106,7 +106,7 @@ public class MainActivity extends Activity {
         long target = System.currentTimeMillis() + 15_000;
         TapService service = TapService.connected;
         if (service == null) {
-            tell("Enable POCO Tap in Accessibility, then return here.");
+            tell("Enable " + getString(R.string.app_name) + " in Accessibility, then return here.");
             return;
         }
         try {
@@ -164,7 +164,7 @@ public class MainActivity extends Activity {
     private void arm(boolean rehearsal) {
         TapService service = TapService.connected;
         if (service == null) {
-            tell("Enable POCO Tap in Accessibility, then return here.");
+            tell("Enable " + getString(R.string.app_name) + " in Accessibility, then return here.");
             return;
         }
         try {

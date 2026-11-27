@@ -1,3 +1,4 @@
 <resources>
+    <string name="app_name">Smarter Player</string>
     <string name="service_description">Sends one tap at the time and screen position you choose.</string>
 </resources>
