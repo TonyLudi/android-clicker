@@ -22,6 +22,7 @@ import android.widget.Toast;
 import java.time.format.DateTimeParseException;
 
 public class MainActivity extends Activity {
+    private static final String DEFAULT_TIME = "06:59:59.900";
     private LinearLayout form;
     private EditText x, y, right, bottom, time;
     private TextView status;
@@ -52,6 +53,13 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         values = getSharedPreferences("coordinates", MODE_PRIVATE);
+        if (!values.getBoolean("updatedDefaultTime", false)) {
+            SharedPreferences.Editor update = values.edit().putBoolean("updatedDefaultTime", true);
+            if ("06:59:59.650".equals(values.getString("time", null))) {
+                update.remove("time");
+            }
+            update.apply();
+        }
         ScrollView scroll = new ScrollView(this);
         form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
@@ -66,7 +74,7 @@ public class MainActivity extends Activity {
         y = field("Top Y (pixels)", "y", "", InputType.TYPE_CLASS_NUMBER);
         right = field("Right X (blank uses left X)", "right", "", InputType.TYPE_CLASS_NUMBER);
         bottom = field("Bottom Y (blank uses top Y)", "bottom", "", InputType.TYPE_CLASS_NUMBER);
-        time = field("Hong Kong time (HH:mm:ss.SSS)", "time", "06:59:59.650",
+        time = field("Hong Kong time (HH:mm:ss.SSS)", "time", DEFAULT_TIME,
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         button("Rehearse in 15 seconds", () -> arm(true));
         button("Arm next scheduled tap", () -> arm(false));
@@ -187,7 +195,7 @@ public class MainActivity extends Activity {
                     .hideSoftInputFromWindow(time.getWindowToken(), 0);
             tell(service.status);
         } catch (DateTimeParseException e) {
-            tell("Use 24-hour time with milliseconds, for example 06:59:59.650.");
+            tell("Use 24-hour time with milliseconds, for example " + DEFAULT_TIME + ".");
         } catch (NumberFormatException e) {
             tell("Enter whole numbers for X and Y.");
         } catch (IllegalArgumentException | IllegalStateException e) {
