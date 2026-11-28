@@ -1,0 +1,18 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical" android:padding="12dp"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <TextView style="@style/Heading" android:text="Select tap area" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Drag between opposite corners of the screen map." android:textColor="@color/navy" />
+    <Button android:id="@+id/load" style="@style/Action" android:text="Use a phone screenshot" />
+    <dev.piclicker.pocotap.ScreenMap android:id="@+id/map" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" />
+    <TextView android:id="@+id/coordinates" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:padding="6dp" android:textColor="@color/navy" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+        <Button android:id="@+id/back" style="@style/Action" android:layout_width="0dp"
+            android:layout_weight="1" android:text="Cancel" />
+        <Button android:id="@+id/apply" style="@style/Primary" android:layout_width="0dp"
+            android:layout_weight="2" android:text="Use this area" />
+    </LinearLayout>
+</LinearLayout>

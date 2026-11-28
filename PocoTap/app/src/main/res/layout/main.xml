@@ -1,0 +1,47 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp" android:focusableInTouchMode="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:paddingBottom="14dp">
+            <ImageView android:layout_width="48dp" android:layout_height="48dp"
+                android:importantForAccessibility="no" android:src="@mipmap/ic_launcher" />
+            <TextView style="@style/Heading" android:text="@string/app_name"
+                android:layout_marginStart="10dp" android:textSize="25sp" />
+        </LinearLayout>
+        <LinearLayout style="@style/Section">
+            <TextView style="@style/Heading" android:text="Hong Kong time" android:labelFor="@id/time" />
+            <EditText android:id="@+id/time" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:singleLine="true" android:inputType="textNoSuggestions" android:hint="HH:mm:ss.SSS"
+                android:fontFamily="monospace" android:textColor="@color/court_blue" android:textSize="28sp" />
+        </LinearLayout>
+        <LinearLayout style="@style/Section">
+            <TextView style="@style/Heading" android:text="Tap area · pixels" />
+            <!-- Each axis is one inclusive range in physical screen pixels. -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                <TextView style="@style/Heading" android:layout_width="32dp" android:text="X" />
+                <EditText android:id="@+id/left" style="@style/Coordinate" android:hint="Left" android:contentDescription="X left" />
+                <TextView style="@style/Heading" android:layout_marginHorizontal="6dp" android:text="–" />
+                <EditText android:id="@+id/right" style="@style/Coordinate" android:hint="Right" android:contentDescription="X right" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                <TextView style="@style/Heading" android:layout_width="32dp" android:text="Y" />
+                <EditText android:id="@+id/top" style="@style/Coordinate" android:hint="Top" android:contentDescription="Y top" />
+                <TextView style="@style/Heading" android:layout_marginHorizontal="6dp" android:text="–" />
+                <EditText android:id="@+id/bottom" style="@style/Coordinate" android:hint="Bottom" android:contentDescription="Y bottom" />
+            </LinearLayout>
+            <Button android:id="@+id/picker" style="@style/Action" android:text="View or select tap area" />
+        </LinearLayout>
+        <Button android:id="@+id/arm" style="@style/Primary" android:text="Arm next scheduled tap" />
+        <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:padding="10dp" android:gravity="center" android:textColor="@color/navy" />
+        <Button android:id="@+id/cancel" style="@style/Action" android:text="Cancel timer" />
+        <Button android:id="@+id/disclosure" style="@style/Action" android:text="Setup and tests  ▾" />
+        <LinearLayout android:id="@+id/tools" style="@style/Section" android:visibility="gone">
+            <Button android:id="@+id/accessibility" style="@style/Action" android:text="Open accessibility settings" />
+            <Button android:id="@+id/preset" style="@style/Action" android:text="Use SmartPLAY Continue area" />
+            <Button android:id="@+id/rehearse" style="@style/Action" android:text="Rehearse in 15 seconds" />
+            <Button android:id="@+id/measure" style="@style/Action" android:text="Measure a tap on this button in 15 seconds" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

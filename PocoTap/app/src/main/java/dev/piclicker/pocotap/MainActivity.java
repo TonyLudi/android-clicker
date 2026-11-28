@@ -10,20 +10,20 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.text.InputType;
+import android.view.View;
 import android.view.MotionEvent;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.time.format.DateTimeParseException;
 
 public class MainActivity extends Activity {
     private static final String DEFAULT_TIME = "06:59:59.900";
-    private LinearLayout form;
+    private static final int PICK_AREA = 1;
+    private LinearLayout tools;
     private EditText x, y, right, bottom, time;
     private TextView status;
     private Button timingTest;
@@ -53,57 +53,131 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         values = getSharedPreferences("coordinates", MODE_PRIVATE);
-        if (!values.getBoolean("updatedDefaultTime", false)) {
-            SharedPreferences.Editor update = values.edit().putBoolean("updatedDefaultTime", true);
-            if ("06:59:59.650".equals(values.getString("time", null))) {
-                update.remove("time");
-            }
+        // Build 12 already ran the .650 migration, but could retain a saved .700.
+        if (!values.getBoolean("migratedTime16", false)) {
+            SharedPreferences.Editor update = values.edit().putBoolean("migratedTime16", true);
+            String saved = values.getString("time", "");
+            if ("06:59:59.700".equals(saved) || "06:59:59.650".equals(saved)) update.remove("time");
             update.apply();
         }
-        ScrollView scroll = new ScrollView(this);
-        form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
-        form.setFocusableInTouchMode(true);
-        int pad = Math.round(18 * getResources().getDisplayMetrics().density);
-        form.setPadding(pad, pad, pad, pad);
-        scroll.addView(form);
-        setContentView(scroll);
-        button("Open accessibility settings", () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        button("Use SmartPLAY Continue area", this::fillContinueArea);
-        x = field("Left X (pixels)", "x", "", InputType.TYPE_CLASS_NUMBER);
-        y = field("Top Y (pixels)", "y", "", InputType.TYPE_CLASS_NUMBER);
-        right = field("Right X (blank uses left X)", "right", "", InputType.TYPE_CLASS_NUMBER);
-        bottom = field("Bottom Y (blank uses top Y)", "bottom", "", InputType.TYPE_CLASS_NUMBER);
-        time = field("Hong Kong time (HH:mm:ss.SSS)", "time", DEFAULT_TIME,
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        button("Rehearse in 15 seconds", () -> arm(true));
-        button("Arm next scheduled tap", () -> arm(false));
-        button("Cancel timer", () -> {
+        setContentView(R.layout.main);
+        time = findViewById(R.id.time);
+        time.setText(values.getString("time", DEFAULT_TIME));
+        x = findViewById(R.id.left);
+        right = findViewById(R.id.right);
+        y = findViewById(R.id.top);
+        bottom = findViewById(R.id.bottom);
+        Point size = screen();
+        TapArea preset = TapArea.continuePreset(size.x, size.y);
+        // Start with Continue on upgrade. Keep subsequent choices per screen orientation.
+        String key = areaKey();
+        setArea(new TapArea(values.getInt(key + "left", preset.left), values.getInt(key + "top", preset.top),
+                values.getInt(key + "right", preset.right), values.getInt(key + "bottom", preset.bottom)));
+        tools = findViewById(R.id.tools);
+        timingTest = findViewById(R.id.measure);
+        status = findViewById(R.id.status);
+        setToolsOpen(state != null && state.getBoolean("toolsOpen"));
+        findViewById(R.id.disclosure).setOnClickListener(v -> {
+            if (testTarget != 0 && tools.getVisibility() == View.VISIBLE) {
+                tell("Finish or cancel the timing test first.");
+                return;
+            }
+            setToolsOpen(tools.getVisibility() != View.VISIBLE);
+        });
+        findViewById(R.id.accessibility).setOnClickListener(v ->
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        findViewById(R.id.preset).setOnClickListener(v -> {
+            Point current = screen();
+            if (current.x >= current.y) {
+                tell("Use portrait orientation for the SmartPLAY Continue preset.");
+                return;
+            }
+            TapArea area = TapArea.continuePreset(current.x, current.y);
+            setArea(area);
+            saveArea(area);
+        });
+        findViewById(R.id.picker).setOnClickListener(v -> openPicker());
+        findViewById(R.id.rehearse).setOnClickListener(v -> arm(true));
+        findViewById(R.id.arm).setOnClickListener(v -> arm(false));
+        findViewById(R.id.cancel).setOnClickListener(v -> {
             if (TapService.connected != null) TapService.connected.cancel("Timer cancelled.");
             testTarget = 0;
             testResult = "";
         });
-        timingTest = new Button(this);
-        timingTest.setText("Measure a tap on this button in 15 seconds");
-        form.addView(timingTest);
         timingTest.setOnClickListener(view -> startTimingTest());
         timingTest.setOnTouchListener((view, event) -> recordTimingTest(event));
-        status = new TextView(this);
-        form.addView(status);
     }
 
-    private void fillContinueArea() {
-        Point screen = new Point();
-        getWindowManager().getDefaultDisplay().getRealSize(screen);
-        if (screen.x >= screen.y) {
-            tell("Use portrait orientation for the SmartPLAY preset.");
-            return;
+    private void setToolsOpen(boolean open) {
+        tools.setVisibility(open ? View.VISIBLE : View.GONE);
+        ((Button) findViewById(R.id.disclosure)).setText(open ? "Setup and tests  ▴" : "Setup and tests  ▾");
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putBoolean("toolsOpen", tools.getVisibility() == View.VISIBLE);
+    }
+
+    private Point screen() {
+        Point size = new Point();
+        getWindowManager().getDefaultDisplay().getRealSize(size);
+        return size;
+    }
+
+    private String areaKey() {
+        Point size = screen();
+        return "area." + size.x + "x" + size.y + ".";
+    }
+
+    private void setArea(TapArea area) {
+        x.setText(Integer.toString(area.left));
+        right.setText(Integer.toString(area.right));
+        y.setText(Integer.toString(area.top));
+        bottom.setText(Integer.toString(area.bottom));
+    }
+
+    private void saveArea(TapArea area) {
+        String key = areaKey();
+        values.edit().putInt(key + "left", area.left).putInt(key + "right", area.right)
+                .putInt(key + "top", area.top).putInt(key + "bottom", area.bottom).apply();
+    }
+
+    private TapArea readArea() {
+        int left = Integer.parseInt(x.getText().toString().trim());
+        int top = Integer.parseInt(y.getText().toString().trim());
+        String lastX = right.getText().toString().trim();
+        String lastY = bottom.getText().toString().trim();
+        TapArea area = new TapArea(left, top, lastX.isEmpty() ? left : Integer.parseInt(lastX),
+                lastY.isEmpty() ? top : Integer.parseInt(lastY));
+        Point size = screen();
+        area.validate(size.x, size.y);
+        return area;
+    }
+
+    private void openPicker() {
+        Point size = screen();
+        Intent intent = new Intent(this, AreaPickerActivity.class)
+                .putExtra("width", size.x).putExtra("height", size.y);
+        try {
+            intent.putExtra("bounds", readArea().bounds());
+        } catch (IllegalArgumentException ignored) {
+            // An incomplete manual entry can be replaced by drawing a new area.
         }
-        // Inset from the button edges in the supplied 720 x 1600 screenshot.
-        x.setText(String.valueOf(Math.round(screen.x * (80f / 720))));
-        right.setText(String.valueOf(Math.round(screen.x * (640f / 720))));
-        y.setText(String.valueOf(Math.round(screen.y * (1435f / 1600))));
-        bottom.setText(String.valueOf(Math.round(screen.y * (1490f / 1600))));
+        startActivityForResult(intent, PICK_AREA);
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == PICK_AREA && result == RESULT_OK && data != null) {
+            Point size = screen();
+            if (size.x != data.getIntExtra("width", 0) || size.y != data.getIntExtra("height", 0)) {
+                tell("Display size changed. Please select the area again.");
+                return;
+            }
+            TapArea area = TapArea.from(data.getIntArrayExtra("bounds"));
+            setArea(area);
+            saveArea(area);
+        }
     }
 
     private void startTimingTest() {
@@ -150,25 +224,6 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    private EditText field(String label, String key, String fallback, int inputType) {
-        TextView title = new TextView(this);
-        title.setText(label);
-        form.addView(title);
-        EditText input = new EditText(this);
-        input.setSingleLine();
-        input.setInputType(inputType);
-        input.setText(values.getString(key, fallback));
-        form.addView(input);
-        return input;
-    }
-
-    private void button(String title, Runnable action) {
-        Button button = new Button(this);
-        button.setText(title);
-        button.setOnClickListener(view -> action.run());
-        form.addView(button);
-    }
-
     private void arm(boolean rehearsal) {
         TapService service = TapService.connected;
         if (service == null) {
@@ -176,21 +231,15 @@ public class MainActivity extends Activity {
             return;
         }
         try {
-            String sx = x.getText().toString().trim();
-            String sy = y.getText().toString().trim();
+            TapArea area = readArea();
             String clock = time.getText().toString().trim();
             long now = System.currentTimeMillis();
             long target = rehearsal ? now + 15_000 : TapTime.next(clock, now);
-            String sr = right.getText().toString().trim();
-            String sb = bottom.getText().toString().trim();
-            int leftX = Integer.parseInt(sx);
-            int topY = Integer.parseInt(sy);
-            service.arm(leftX, topY, sr.isEmpty() ? leftX : Integer.parseInt(sr),
-                    sb.isEmpty() ? topY : Integer.parseInt(sb), target, rehearsal);
+            service.arm(area.left, area.top, area.right, area.bottom, target, rehearsal);
             testTarget = 0;
             testResult = "";
-            values.edit().putString("x", sx).putString("y", sy).putString("right", sr)
-                    .putString("bottom", sb).putString("time", clock).apply();
+            saveArea(area);
+            if (!rehearsal) values.edit().putString("time", clock).apply();
             ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
                     .hideSoftInputFromWindow(time.getWindowToken(), 0);
             tell(service.status);
