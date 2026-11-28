@@ -32,6 +32,9 @@
             </LinearLayout>
             <Button android:id="@+id/picker" style="@style/Action" android:text="View or select tap area" />
         </LinearLayout>
+        <Switch android:id="@+id/record_clip" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="48dp" android:paddingHorizontal="8dp"
+            android:text="Record tap clip (−5s to +10s)" android:textColor="@color/navy" />
         <Button android:id="@+id/arm" style="@style/Primary" android:text="Arm next scheduled tap" />
         <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:padding="10dp" android:gravity="center" android:textColor="@color/navy" />

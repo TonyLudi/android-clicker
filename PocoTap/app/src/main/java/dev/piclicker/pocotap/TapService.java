@@ -38,6 +38,7 @@ public class TapService extends AccessibilityService {
         @Override public void onReceive(Context context, Intent intent) {
             synchronized (TapService.this) {
                 if (pending != null) cancel("Cancelled when the screen turned off.");
+                else ClipService.cancel();
             }
         }
     };
@@ -77,6 +78,7 @@ public class TapService extends AccessibilityService {
         if (right < left || bottom < top) {
             throw new IllegalArgumentException("Enter the top-left corner first and the bottom-right corner second.");
         }
+        ClipService.cancel();
         ThreadLocalRandom random = ThreadLocalRandom.current();
         int x = random.nextInt(left, right + 1);
         int y = random.nextInt(top, bottom + 1);
@@ -96,6 +98,11 @@ public class TapService extends AccessibilityService {
     }
 
     synchronized void cancel(String message) {
+        ClipService.cancel();
+        clearTimer(message);
+    }
+
+    private void clearTimer(String message) {
         timer.removeCallbacks(check);
         pending = null;
         cues.cancel();
@@ -137,7 +144,7 @@ public class TapService extends AccessibilityService {
         }
         final long lateMs = sent - target;
         if (lateMs > graceMs) {
-            cancel("Tap skipped. Timer was " + lateMs + " ms late (limit " + graceMs + " ms).");
+            clearTimer("Tap skipped. Timer was " + lateMs + " ms late (limit " + graceMs + " ms).");
             return;
         }
         GestureDescription gesture = pending;
