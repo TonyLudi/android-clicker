@@ -5,11 +5,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Point;
 import android.graphics.Rect;
-import android.media.projection.MediaProjectionConfig;
-import android.media.projection.MediaProjectionManager;
-import android.os.Build;
 import android.os.Bundle;
-import android.widget.Switch;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -27,9 +23,6 @@ import java.time.format.DateTimeParseException;
 public class MainActivity extends Activity {
     private static final String DEFAULT_TIME = "06:59:59.900";
     private static final int PICK_AREA = 1;
-    private static final int CONSENT = 2;
-    private Bundle requestedClip;
-    private Switch recordClip;
     private LinearLayout tools;
     private EditText x, y, right, bottom, time;
     private TextView status;
@@ -52,9 +45,7 @@ public class MainActivity extends Activity {
                     testResult = "\nNo touch recorded on the test button.";
                 }
             }
-            String clip = ClipService.status;
-            if (clip.isEmpty()) clip = values.getString("lastClip", "");
-            status.setText(state + testResult + (clip.isEmpty() ? "" : "\n" + clip));
+            status.setText(state + testResult);
             handler.postDelayed(this, 400);
         }
     };
@@ -70,13 +61,6 @@ public class MainActivity extends Activity {
             update.apply();
         }
         setContentView(R.layout.main);
-        requestedClip = state == null ? null : state.getBundle("requestedClip");
-        recordClip = findViewById(R.id.record_clip);
-        recordClip.setChecked(values.getBoolean("recordClip", false));
-        recordClip.setOnCheckedChangeListener((button, enabled) -> {
-            values.edit().putBoolean("recordClip", enabled).apply();
-            if (!enabled) ClipService.cancel();
-        });
         time = findViewById(R.id.time);
         time.setText(values.getString("time", DEFAULT_TIME));
         x = findViewById(R.id.left);
@@ -131,7 +115,6 @@ public class MainActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        out.putBundle("requestedClip", requestedClip);
         out.putBoolean("toolsOpen", tools.getVisibility() == View.VISIBLE);
     }
 
@@ -185,28 +168,6 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request == CONSENT) {
-            Bundle pending = requestedClip;
-            requestedClip = null;
-            if (pending == null) return;
-            if (result != RESULT_OK || data == null || !recordClip.isChecked()) {
-                tell("Recording declined. No new tap was armed.");
-                return;
-            }
-            boolean rehearsal = pending.getBoolean("rehearsal");
-            long target = rehearsal ? System.currentTimeMillis() + 15_000 : pending.getLong("target");
-            if (target - System.currentTimeMillis() < ClipWindow.BEFORE) {
-                tell("Too close to capture the full lead-in. Choose a later time and arm again.");
-                return;
-            }
-            try {
-                armValidated(TapArea.from(pending.getIntArray("bounds")), pending.getString("clock"),
-                        target, rehearsal, data);
-            } catch (RuntimeException e) {
-                tell("Could not arm: " + e.getMessage());
-            }
-            return;
-        }
         if (request == PICK_AREA && result == RESULT_OK && data != null) {
             Point size = screen();
             if (size.x != data.getIntExtra("width", 0) || size.y != data.getIntExtra("height", 0)) {
@@ -274,30 +235,14 @@ public class MainActivity extends Activity {
             String clock = time.getText().toString().trim();
             long now = System.currentTimeMillis();
             long target = rehearsal ? now + 15_000 : TapTime.next(clock, now);
-            if (recordClip.isChecked()) {
-                if (requestedClip != null) return;
-                if (!rehearsal && target - now < ClipWindow.BEFORE) {
-                    tell("Choose a later time for the five-second recording lead-in.");
-                    return;
-                }
-                MediaProjectionManager manager = getSystemService(MediaProjectionManager.class);
-                Intent capture = Build.VERSION.SDK_INT >= 34
-                        ? manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
-                        : manager.createScreenCaptureIntent();
-                requestedClip = new Bundle();
-                requestedClip.putIntArray("bounds", area.bounds());
-                requestedClip.putString("clock", clock);
-                requestedClip.putLong("target", target);
-                requestedClip.putBoolean("rehearsal", rehearsal);
-                try {
-                    startActivityForResult(capture, CONSENT);
-                } catch (RuntimeException e) {
-                    requestedClip = null;
-                    tell("Android could not open screen recording consent.");
-                }
-            } else {
-                armValidated(area, clock, target, rehearsal, null);
-            }
+            service.arm(area.left, area.top, area.right, area.bottom, target, rehearsal);
+            testTarget = 0;
+            testResult = "";
+            saveArea(area);
+            if (!rehearsal) values.edit().putString("time", clock).apply();
+            ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                    .hideSoftInputFromWindow(time.getWindowToken(), 0);
+            tell(service.status);
         } catch (DateTimeParseException e) {
             tell("Use 24-hour time with milliseconds, for example " + DEFAULT_TIME + ".");
         } catch (NumberFormatException e) {
@@ -305,26 +250,6 @@ public class MainActivity extends Activity {
         } catch (IllegalArgumentException | IllegalStateException e) {
             tell(e.getMessage());
         }
-    }
-
-    private void armValidated(TapArea area, String clock, long target, boolean rehearsal, Intent consent) {
-        TapService service = TapService.connected;
-        if (service == null) throw new IllegalStateException("Enable Smarter Player in Accessibility.");
-        service.arm(area.left, area.top, area.right, area.bottom, target, rehearsal);
-        if (consent != null) {
-            try {
-                ClipService.schedule(this, target, consent);
-            } catch (RuntimeException e) {
-                service.cancel("Tap cancelled. Recording could not be scheduled.");
-                throw new IllegalStateException(service.status, e);
-            }
-        }
-        testTarget = 0;
-        testResult = "";
-        saveArea(area);
-        if (!rehearsal) values.edit().putString("time", clock).apply();
-        ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(time.getWindowToken(), 0);
-        tell(service.status);
     }
 
     private void tell(String message) { Toast.makeText(this, message, Toast.LENGTH_LONG).show(); }

@@ -1,6 +1,4 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE"/>
@@ -14,7 +12,6 @@
             </intent-filter>
         </activity>
         <activity android:name=".AreaPickerActivity" android:exported="false" android:screenOrientation="locked" />
-        <service android:name=".ClipService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <service android:name=".TapService" android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
